@@ -1,16 +1,25 @@
-{ config, pkgs, ... }:
+{
+  pkgs,
+  username,
+  stateVersion,
+  flakePath,
+  ...
+}:
 
 {
-  home.username = "nixos";
-  home.homeDirectory = "/home/nixos";
-
-  home.stateVersion = "26.05";
+  home.username = username;
+  home.homeDirectory = "/home/${username}";
+  home.stateVersion = stateVersion;
+  programs.home-manager.enable = true;
 
   home.packages = with pkgs; [
+    # Development tools
     pnpm
     uv
     git
     zellij
+
+    # Networking and Kubernetes tools
     socat
     whois
     bgpq4
@@ -26,66 +35,52 @@
 
     oh-my-zsh = {
       enable = true;
-      theme = "robbyrussell"; 
-      plugins = [
-        "git"
-      ];
+      theme = "robbyrussell";
+      plugins = [ "git" ];
     };
 
     shellAliases = {
-      rebuild = "sudo nixos-rebuild switch --flake ~/.config/nixos";
+      rebuild = "sudo nixos-rebuild switch --flake ${flakePath}";
       v = "nvim";
     };
 
+    # Skip auto-starting zellij inside non-interactive shells or VS Code integrated terminals
     initContent = ''
-      eval "$(zellij setup --generate-auto-start zsh)"
+      if [[ -o interactive && -z "$VSCODE_IPC_HOOK_CLI" ]]; then
+        eval "$(zellij setup --generate-auto-start zsh)"
+      fi
     '';
+  };
+
+  programs.zellij.enable = true;
+
+  programs.git = {
+    enable = true;
+    settings = {
+      safe.directory = flakePath;
+    };
   };
 
   programs.neovim = {
     enable = true;
-    defaultEditor = true; 
+    defaultEditor = true;
     viAlias = true;
     vimAlias = true;
 
+    # Mason is disabled in nvim/lua/plugins/disabled.lua, so LSPs and build tools are provided via Nix
     extraPackages = with pkgs; [
       gcc
       fd
       ripgrep
-      #nodePackages.typescript-language-server
       bash-language-server
       vim-language-server
       pyright
-      #stylua
-      #nixfmt-rfc-style
     ];
+
     plugins = with pkgs.vimPlugins; [
       vim-nix
-      lazy-nvim
     ];
-
-    extraConfig = ''
-      set number
-      set relativenumber
-      set expandtab
-      set shiftwidth=2
-      set tabstop=2
-    '';
-
   };
 
-  programs.git = {
-    enable = true;
-    
-    settings = {
-      safe.directory = "~/.config/nixos";
-    };
-  };
-
-  programs.zellij = {
-    enable = true;
-  };
-
-  xdg.configFile."nvim".source = ./nvim; 
-  programs.home-manager.enable = true;
+  xdg.configFile."nvim".source = ./nvim;
 }
